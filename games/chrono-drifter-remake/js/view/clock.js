@@ -23,7 +23,8 @@ export function createClock({ still = () => false } = {}) {
         f(0);
       });
     },
-    wait: ms => clock.tween(ms),
+    /** A pause. It keeps its length with reduced motion, so blows can still be read one by one. */
+    wait: ms => (still() ? new Promise(done => { setTimeout(done, ms / clock.speed); }) : clock.tween(ms)),
     /** Slow the battle to `k` for `ms` of real time: the freeze on a heavy hit. */
     slow(k, ms) {
       if (still()) return;

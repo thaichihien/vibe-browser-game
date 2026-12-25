@@ -29,7 +29,7 @@
     <div id="intent" hidden></div>
     <div id="numbers" aria-hidden="true"></div>
     <div id="portal"></div>
-    <div id="curtain"></div>
+    <div id="curtain"><h2>Đang tải game…</h2></div>
   </div>
   <section id="panel" aria-label="Lệnh">
     <div id="status"><p id="say" aria-live="polite"></p><div id="fighter"></div></div>
@@ -46,16 +46,24 @@
     file: ['Hãy mở game qua máy chủ', 'Trình duyệt chặn game khi mở thẳng từ tệp. Hãy chạy một máy chủ tại thư mục dự án rồi mở lại qua địa chỉ http://localhost.'],
     load: ['Không tải được game', 'Game cần tải thư viện 3D từ cdn.jsdelivr.net. Hãy kiểm tra mạng hoặc trình chặn quảng cáo rồi tải lại.'],
     webgl: ['Trình duyệt không vẽ được 3D', 'Hãy bật tăng tốc phần cứng (WebGL) hoặc thử một trình duyệt khác.'],
+    broken: ['Game gặp lỗi khi khởi động', 'Hãy tải lại trang. Nếu vẫn lỗi, hãy thử một trình duyệt khác.'],
     lost: ['Cảnh 3D vừa bị ngắt', 'Máy đã thu hồi bộ nhớ đồ hoạ. Tải lại trang để vào trận mới.']
   };
   window.showCard = kind => {
+    document.querySelectorAll('dialog[open]').forEach(d => d.close());
     const card = document.getElementById('card'), [title, text] = COPY[kind];
     card.innerHTML = `<div><h2>${title}</h2><p>${text}</p><button>Tải lại</button></div>`;
     card.querySelector('button').onclick = () => location.reload();
     card.hidden = false;
+    card.querySelector('button').focus();
   };
   if (location.protocol === 'file:') return showCard('file');
-  import('./js/main.js').then(m => m.start()).catch(e => { console.error(e); showCard(e.name === 'NoWebGL' ? 'webgl' : 'load'); });
+  const slow = setTimeout(() => showCard('load'), 20000);
+  import('./js/main.js').then(m => {
+    clearTimeout(slow);
+    document.getElementById('card').hidden = true;
+    return m.start().catch(e => { console.error(e); showCard(e.name === 'NoWebGL' ? 'webgl' : 'broken'); });
+  }, e => { clearTimeout(slow); console.error(e); showCard('load'); });
 })();
 </script>
 </body>

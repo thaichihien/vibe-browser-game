@@ -160,14 +160,21 @@ export function resolve(state, command) {
   return { state: next, events };
 }
 
-/** What a command would do: exact damage, shields left on the boss, and the turns that follow. */
+/** How many fighters act, this one included, before the enemy does. Pass a preview to count from its turn order. */
+export function turnsBeforeFoe(state, plan) {
+  const order = plan ? [state.active, ...plan.order] : turnOrder(state, 12), n = order.indexOf(foeOf(state).id);
+  return n < 0 ? order.length : n;
+}
+
+/** What a command would do: exact damage and healing, shields left on the boss, and the turns that follow. */
 export function preview(state, command) {
   const reason = refusal(state, command.type), after = structuredClone(state);
   const events = reason === 'over' ? [] : playCommand(after, command);
   return {
     ok: !reason, reason,
     hits: events.filter(e => e.kind === 'damage').map(({ id, amount, crit }) => ({ id, amount, crit })),
-    shield: foeOf(after).shields,
+    heal: events.find(e => e.kind === 'heal')?.amount ?? 0,
+    shield: events.find(e => e.kind === 'shield')?.left ?? foeOf(state).shields,
     order: turnOrder(after, 8)
   };
 }

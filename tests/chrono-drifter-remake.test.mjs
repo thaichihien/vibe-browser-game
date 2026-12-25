@@ -176,8 +176,10 @@ test('preview equals the real damage, shields and turn order', () => {
     const p = preview(s, c);
     assert.deepEqual(p.hits, by(r.events, s.active));
     const crack = r.events.find(e => e.kind === 'shield' && e.by === s.active);
-    if (crack) assert.equal(p.shield, crack.left);
-    if (!r.state.over && !kinds(r.events, 'ko').length) assert.equal(p.order.find(id => unit(s, id).side === 'team'), r.state.active);
+    assert.equal(p.shield, crack ? crack.left : boss(s).shields);
+    const heal = r.events.find(e => e.kind === 'heal');
+    assert.equal(p.heal, heal ? heal.amount : 0);
+    if (!r.state.over && !kinds(r.events, 'ko').length) assert.deepEqual(p.order.slice(p.order.indexOf(r.state.active)).slice(0, 4), turnOrder(r.state, 4));
     n++;
   });
 });
@@ -286,7 +288,7 @@ test('every unit is visible and tappable in every line-up and size', () => {
     all.forEach((b, i) => {
       const at = `${k} ${w}x${h} unit ${i} ${JSON.stringify(b)}`;
       assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, 'outside: ' + at);
-      assert.ok(clearWidth(b, all) >= Math.min(24, w / 20), 'covered: ' + at);
+      assert.ok(clearWidth(b, all) >= 24, 'covered: ' + at);
     });
   }
 });
@@ -367,4 +369,28 @@ test('settings survive blocked, damaged and out-of-range storage', () => {
   saveSettings({ music: .2, effects: .3, fast: true, muted: true });
   assert.equal(box['chronoDrifterRemake.muted'], '1');
   assert.deepEqual(loadSettings(), { music: .2, effects: .3, fast: true, muted: true });
+});
+
+/* ---------- found in review ---------- */
+
+const { turnsBeforeFoe } = await import(ROOT + 'rules/battle.js');
+
+test('the countdown to the boss follows the chosen command', () => {
+  let changed = 0;
+  for (let seed = 1; seed < 60; seed++) wander(seed, 'face', (s, c, r) => {
+    const plain = turnsBeforeFoe(s), planned = turnsBeforeFoe(s, preview(s, c));
+    if (planned !== plain) changed++;
+    let left = 1, now = r.state, struck = kinds(r.events, 'move').some(e => e.type === 'foe');
+    while (!struck && !now.over && !boss(now).stun && left < 9) { const n = resolve(now, { type: 'attack' }); struck = kinds(n.events, 'move').some(e => e.type === 'foe'); now = n.state; left++; }
+    if (struck && !boss(s).stun && !boss(r.state).stun && !now.over && !kinds(r.events, 'ko').length) assert.equal(planned, left);
+  });
+  assert.ok(changed > 0, 'guard changed the countdown at least once');
+});
+
+test('with reduced motion, movement jumps to its end but pauses stay readable', async () => {
+  const clock = createClock({ still: () => true }), from = performance.now();
+  await clock.tween(500);
+  assert.ok(performance.now() - from < 100);
+  await clock.wait(80);
+  assert.ok(performance.now() - from >= 75);
 });

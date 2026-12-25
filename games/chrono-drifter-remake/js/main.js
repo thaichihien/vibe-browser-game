@@ -17,7 +17,7 @@ import { loadSettings, saveSettings } from './state.js';
 
 const $ = id => document.getElementById(id);
 const settings = loadSettings(), sound = createSound();
-let stage, state, shown, busy = true, chosen = null, lineup = null, tally = { turns: 0, best: 0 };
+let stage, state, shown, busy = true, jumping = false, chosen = null, lineup = null, tally = { turns: 0, best: 0 };
 
 /* ---------- painting ---------- */
 
@@ -29,7 +29,7 @@ function paint() {
   paintPlace($('place'), shown);
   paintFighter($('fighter'), shown);
   paintCommands($('commands'), shown, { busy, chosen });
-  stage.mood = paintIntent($('intent'), shown);
+  stage.mood = paintIntent($('intent'), shown, plan);
   stage.active = busy || shown.over ? null : shown.active;
   if (busy) $('intent').hidden = true;
   followBoss();
@@ -130,6 +130,7 @@ async function runCommand(command) {
   for (const beat of beats(next.events)) {
     const cues = CUES[beat.kind]?.(beat) || {};
     try { await stage.play(beat, name => cues[name]?.()); } catch (e) { console.error(e); }
+    if (stage.clock.still && beat.kind !== 'turn') await stage.clock.wait(650);
   }
   shown = structuredClone(state);
   busy = false;
@@ -170,7 +171,8 @@ function setBattle(key) {
 }
 
 async function jump(key) {
-  busy = true;
+  if (jumping) return;
+  busy = jumping = true;
   const portal = $('portal');
   sound.hit('jump');
   await stage.clock.tween(420, k => { portal.style.opacity = ease(k); portal.style.transform = `rotate(${k * 60}deg)`; });
@@ -180,7 +182,7 @@ async function jump(key) {
   sound.tension(1);
   paint();
   await stage.clock.tween(420, k => { portal.style.opacity = 1 - ease(k); portal.style.transform = `rotate(${60 + k * 50}deg)`; });
-  busy = false;
+  busy = jumping = false;
   say(`Thế trận: ${LINEUPS[lineup].name}. ${LINEUPS[lineup].text} Phá khiên trước khi trùm ra đòn.`);
   paint();
 }
@@ -218,11 +220,13 @@ export async function start() {
   $('open-settings').onclick = () => $('settings').showModal();
   $('commands').onclick = e => { const b = e.target.closest('button'); if (b) press(b.dataset.type); };
   $('stage').addEventListener('click', inspect);
-  addEventListener('pointerdown', () => sound.start());
+  // On touch screens only the end of a tap counts as permission to play sound.
+  for (const type of ['pointerdown', 'pointerup', 'click']) addEventListener(type, () => sound.start(), true);
   addEventListener('keydown', e => {
     sound.start();
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
-    const type = TYPES[Number(e.key) - 1];
+    // e.code as well: on the Vietnamese layout the digit row types letters.
+    const type = TYPES[Number(e.key) - 1] || TYPES[Number(/^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1]) - 1];
     if (type) { e.preventDefault(); press(type); }
   });
   sound.song('viet');

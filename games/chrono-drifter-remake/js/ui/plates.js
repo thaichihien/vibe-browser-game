@@ -3,7 +3,7 @@ import { ICON } from '../icons.js';
 import { ERAS } from '../data/eras/index.js';
 import { ELEMENTS } from '../rules/elements.js';
 import { LINEUPS } from '../rules/lineups.js';
-import { foeOf, incoming, teamOf, turnOrder, unitOf } from '../rules/battle.js';
+import { foeOf, incoming, teamOf, turnsBeforeFoe, unitOf } from '../rules/battle.js';
 
 const percent = u => Math.max(0, u.hp / u.max * 100);
 const tone = p => (p <= 25 ? 'low' : p <= 55 ? 'mid' : '');
@@ -30,7 +30,7 @@ export function paintPlace(el, state) {
 }
 
 /** The boss's next move, its exact damage, and how many of your turns are left. Returns the mood for the stage. */
-export function paintIntent(el, state) {
+export function paintIntent(el, state, plan) {
   const foe = foeOf(state);
   el.hidden = !!state.over || foe.hp <= 0;
   el.classList.toggle('stunned', foe.stun > 0);
@@ -40,7 +40,7 @@ export function paintIntent(el, state) {
   }
   if (!foe.intent) { el.hidden = true; return ''; }
   const alive = teamOf(state).map((u, i) => (u.hp > 0 ? incoming(state)[i] : null)).filter(n => n !== null), low = Math.min(...alive), high = Math.max(...alive);
-  const turns = turnOrder(state, 12).indexOf(foe.id), flood = state.rule.water >= 2;
+  const turns = turnsBeforeFoe(state, plan), flood = state.rule.water >= 2;
   el.innerHTML = `<b>${flood ? 'Sóng Quét' : foe.intent.name}</b>Cả đội −${low === high ? high : low + ' đến −' + high}, ${turns <= 1 ? 'ngay sau lượt này' : `sau ${turns} lượt`}`;
   return turns <= 1 ? 'warn' : '';
 }

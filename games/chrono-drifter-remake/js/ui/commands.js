@@ -21,7 +21,7 @@ function note(state, type) {
 /** What the player is about to do, for the message line. */
 export function describe(state, type) {
   const u = unitOf(state, state.active), data = ERAS[state.era].team.find(t => t.id === u.id), foe = foeOf(state), p = preview(state, { type });
-  if (type === 'guard') return `${u.name} thủ thế: đòn kế giảm một nửa, hồi 12 máu và lên lượt sớm hơn. Bấm lần nữa để chọn.`;
+  if (type === 'guard') return `${u.name} thủ thế: đòn kế giảm một nửa, ${p.heal ? `hồi ${p.heal} máu` : 'máu đang đầy'} và lên lượt sớm hơn. Bấm lần nữa để chọn.`;
   const name = { attack: 'Đánh thường', skill: data.skill, ultimate: data.ultimate }[type], cracks = p.shield < foe.shields;
   return `${name}: ${p.hits[0].amount} sát thương${p.hits[0].crit ? ' chí mạng' : ''}${cracks ? (p.shield ? ', mất một khiên' : ', VỠ KHIÊN và huỷ đòn của trùm') : ''}. Bấm lần nữa để đánh.`;
 }
@@ -35,7 +35,7 @@ export function paintCommands(el, state, { busy, chosen }) {
     b.classList.toggle('chosen', chosen === type);
     b.setAttribute('aria-pressed', chosen === type);
     b.querySelector('small').innerHTML = note(state, type);
-    b.querySelector('em').textContent = type === 'guard' ? '+12' : p.hits[0]?.amount ?? '';
+    b.querySelector('em').textContent = type === 'guard' ? '+' + p.heal : p.hits[0]?.amount ?? '';
     if (type === 'ultimate') { b.classList.toggle('ready', p.ok); b.querySelector('.charge').style.width = state.rage + '%'; }
   }
 }
