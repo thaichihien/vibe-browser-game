@@ -2,6 +2,7 @@
 import { LINE, LOGO } from './icons.js';
 import { createBattle, foeOf, preview, resolve, unitOf } from './rules/battle.js';
 import { beats } from './rules/beats.js';
+import { logLines } from './rules/log.js';
 import { LINEUPS, pickLineup } from './rules/lineups.js';
 import { mulberry32, randomSeed } from './rules/rng.js';
 import { createStage } from './view/stage.js';
@@ -12,12 +13,13 @@ import { TYPES, describe, paintCommands } from './ui/commands.js';
 import { paintBoss, paintFighter, paintIntent, paintPlace } from './ui/plates.js';
 import { openProfile } from './ui/profile.js';
 import { paintTurnRow } from './ui/turnrow.js';
-import { closeCurtain, popNumber, setupRules, setupSettings, showLoading, showResult, showStart } from './ui/screens.js';
+import { closeCurtain, openLog, popNumber, setupRules, setupSettings, showLoading, showResult, showStart } from './ui/screens.js';
+import { createVortex } from './ui/vortex.js';
 import { loadSettings, saveSettings } from './state.js';
 
 const $ = id => document.getElementById(id);
 const settings = loadSettings(), sound = createSound();
-let stage, state, shown, busy = true, jumping = false, chosen = null, lineup = null, tally = { turns: 0, best: 0 };
+let stage, vortex, history = [], state, shown, busy = true, jumping = false, chosen = null, lineup = null, tally = { turns: 0, best: 0 };
 
 /* ---------- painting ---------- */
 
@@ -124,6 +126,7 @@ async function runCommand(command) {
   chosen = null;
   state = next.state;
   tally.turns++;
+  const lines = logLines(next.events, next.state);
   shown.energy = state.energy;
   if (command.type === 'ultimate') shown.rage = 0;
   paint();
@@ -132,6 +135,7 @@ async function runCommand(command) {
     try { await stage.play(beat, name => cues[name]?.()); } catch (e) { console.error(e); }
     if (stage.clock.still && beat.kind !== 'turn') await stage.clock.wait(650);
   }
+  history.push(...lines);
   shown = structuredClone(state);
   busy = false;
   const foe = foeOf(state);
@@ -165,6 +169,7 @@ function setBattle(key) {
   state = createBattle({ era: 'viet', lineup, seed });
   shown = structuredClone(state);
   tally = { turns: 0, best: 0 };
+  history = [];
   chosen = null;
   $('boss').dataset.unit = '';
   stage.build(state);
@@ -177,6 +182,7 @@ async function jump(key) {
   sound.hit('jump');
   await stage.clock.tween(420, k => { portal.style.opacity = ease(k); portal.style.transform = `rotate(${k * 60}deg)`; });
   closeCurtain();
+  vortex.hide();
   setBattle(key);
   sound.song(state.era);
   sound.tension(1);
@@ -205,18 +211,23 @@ function applySettings() {
 
 export async function start() {
   $('logo').innerHTML = LOGO;
+  $('home').innerHTML = LINE.back;
+  $('open-log').innerHTML = LINE.log + 'Nhật ký';
+  $('open-log').setAttribute('aria-label', 'Nhật ký trận');
   $('open-rules').innerHTML = LINE.rules;
   $('open-settings').innerHTML = LINE.settings;
   showLoading();
   await new Promise(r => setTimeout(r, 30));
   try { stage = createStage($('stage').querySelector('canvas'), { onLost: () => window.showCard('lost') }); } catch (e) { e.name = 'NoWebGL'; throw e; }
   stage.onFrame = followBoss;
+  vortex = createVortex($('vortex'));
   setupRules();
-  setupSettings(settings, applySettings);
+  const flipMute = setupSettings(settings, applySettings);
   applySettings();
   setBattle();
   paint();
   $('open-rules').onclick = () => $('rules').showModal();
+  $('open-log').onclick = () => openLog(history);
   $('open-settings').onclick = () => $('settings').showModal();
   $('commands').onclick = e => { const b = e.target.closest('button'); if (b) press(b.dataset.type); };
   $('stage').addEventListener('click', inspect);
@@ -229,6 +240,7 @@ export async function start() {
   addEventListener('keydown', e => {
     sound.start();
     if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('dialog[open]')) return;
+    if (e.code === 'KeyM') return flipMute();
     // e.code as well: on the Vietnamese layout the digit row types letters.
     const type = TYPES[Number(e.key) - 1] || TYPES[Number(/^(?:Digit|Numpad)([1-4])$/.exec(e.code)?.[1]) - 1];
     if (type) { e.preventDefault(); press(type); }
@@ -236,6 +248,7 @@ export async function start() {
   sound.song('viet');
   sound.tension(0);
   say('Bấm một lệnh để xem trước, bấm lần nữa để thực hiện.');
+  vortex.show();
   showStart(() => jump(), () => $('rules').showModal());
   if (new URLSearchParams(location.search).has('debug')) {
     window.__cd = { get state() { return state; }, get busy() { return busy; }, stage, setLineup: jump, step: ms => stage.step(ms), run: () => stage.run(), command: type => runCommand({ type }) };

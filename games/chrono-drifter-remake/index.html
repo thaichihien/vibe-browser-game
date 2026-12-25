@@ -12,6 +12,7 @@
 </head>
 <body>
 <header id="top">
+  <a id="home" href="../../index.html" aria-label="Về trang chọn game"></a>
   <span id="logo"></span>
   <h1>Kẻ Trôi Thời Gian</h1>
   <nav>
@@ -29,15 +30,17 @@
     <div id="intent" hidden></div>
     <div id="numbers" aria-hidden="true"></div>
     <div id="portal"></div>
+    <canvas id="vortex" aria-hidden="true" hidden></canvas>
     <div id="curtain"><h2>Đang tải game…</h2></div>
   </div>
   <section id="panel" aria-label="Lệnh">
-    <div id="status"><p id="say" aria-live="polite"></p><div id="fighter"></div></div>
+    <div id="status"><div id="news"><p id="say" aria-live="polite"></p><button id="open-log"></button></div><div id="fighter"></div></div>
     <div id="commands"></div>
   </section>
 </main>
 <dialog id="rules"></dialog>
 <dialog id="settings"></dialog>
+<dialog id="log"></dialog>
 <dialog id="profile" aria-label="Hồ sơ nhân vật"></dialog>
 <div id="card" role="alert" hidden></div>
 <script>

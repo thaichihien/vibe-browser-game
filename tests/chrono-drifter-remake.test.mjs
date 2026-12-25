@@ -423,3 +423,22 @@ test('every unit has a profile with a story, and states follow the battle', asyn
   assert.equal(profileOf(s, kim.id).states.length, 1, 'stun');
   assert.equal(profileOf(s, kim.id).moves[0].amount, 12, 'the move is still listed while stunned');
 });
+
+/* ---------- battle log ---------- */
+
+test('the battle log names everyone who acted and the real numbers', async () => {
+  const { logLines } = await import(ROOT + 'rules/log.js');
+  let crits = 0, falls = 0, breaks = 0;
+  for (let seed = 1; seed < 40; seed++) wander(seed, 'face', (s, c, r) => {
+    const lines = logLines(r.events, r.state), text = lines.map(l => l.text).join('\n');
+    assert.equal(lines.filter(l => l.side === 'team').length, 1);
+    assert.equal(lines.filter(l => l.side === 'foe').length, kinds(r.events, 'move').filter(e => e.type === 'foe').length);
+    assert.ok(lines[0].text.startsWith(unit(s, s.active).name));
+    for (const e of kinds(r.events, 'damage')) assert.ok(text.includes(String(e.amount)));
+    for (const e of kinds(r.events, 'ko')) { falls++; assert.ok(text.includes(unit(s, e.id).name + ' gục')); }
+    if (kinds(r.events, 'break').length) { breaks++; assert.match(text, /vỡ khiên/); }
+    if (kinds(r.events, 'move').some(e => e.crit)) { crits++; assert.match(text, /chí mạng/); }
+    assert.doesNotMatch(text, /undefined|NaN/);
+  });
+  assert.ok(crits && falls && breaks);
+});

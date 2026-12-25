@@ -31,7 +31,7 @@ export const showResult = ({ won, turns, best }, again) => curtain(
 
 export function setupRules() {
   $('rules').innerHTML = `<h2>Luật chơi</h2>
-    <p>Đội bốn người đấu với trùm. Hàng chân dung cho biết ai đi trước. Bấm một lệnh để xem trước kết quả, bấm lần nữa để thực hiện. Có thể dùng phím 1 đến 4. Bấm vào một nhân vật hoặc chân dung để xem hồ sơ.</p>
+    <p>Đội bốn người đấu với trùm. Hàng chân dung cho biết ai đi trước. Bấm một lệnh để xem trước kết quả, bấm lần nữa để thực hiện. Có thể dùng phím 1 đến 4, và phím M để tắt tiếng. Bấm vào một nhân vật hoặc chân dung để xem hồ sơ.</p>
     <h3>Bốn lệnh</h3>
     <dl><dt>Đánh</dt><dd>Đòn thường, thêm 1 năng lượng.</dd><dt>Khắc hệ</dt><dd>Tốn 1 năng lượng. Trúng điểm yếu thì mạnh hơn và làm mất một khiên.</dd><dt>Đỡ</dt><dd>Giảm nửa đòn kế của trùm, hồi 12 máu, và lượt sau tới sớm hơn.</dd><dt>Tuyệt kỹ</dt><dd>Cần đủ 100% nộ. Đánh và chịu đòn đều làm tăng nộ.</dd></dl>
     <h3>Phá khiên</h3><p>Trùm luôn báo trước đòn kế và số lượt còn lại. Phá hết khiên thì đòn đó bị huỷ, trùm choáng hai lượt của đội, và mọi đòn đánh vào nó thành chí mạng gấp đôi.</p>
@@ -41,7 +41,7 @@ export function setupRules() {
   $('rules').querySelector('button').onclick = () => $('rules').close();
 }
 
-/** Calls change(settings) after every edit. Returns a function that repaints the controls. */
+/** Calls change(settings) after every edit. Returns a function that flips the mute button. */
 export function setupSettings(settings, change) {
   const el = $('settings'), mute = $('toggle-mute');
   el.innerHTML = `<h2>Cài đặt</h2>
@@ -56,9 +56,20 @@ export function setupSettings(settings, change) {
     mute.setAttribute('aria-pressed', settings.muted);
   };
   el.oninput = e => { settings[e.target.name] = e.target.type === 'range' ? +e.target.value : e.target.checked; paint(); change(settings); };
-  mute.onclick = () => { settings.muted = !settings.muted; paint(); change(settings); };
+  const flip = () => { settings.muted = !settings.muted; paint(); change(settings); };
+  mute.onclick = flip;
   el.querySelector('button').onclick = () => el.close();
   paint();
+  return flip;
+}
+
+/** Shows the log, newest line first. */
+export function openLog(lines) {
+  const el = $('log');
+  el.innerHTML = `<h2>Nhật ký trận</h2>${lines.length ? `<ol>${lines.map(l => `<li class="${l.side}">${l.text}</li>`).reverse().join('')}</ol>` : '<p>Chưa ai ra đòn.</p>'}<button class="solid">Đóng</button>`;
+  el.querySelector('button').onclick = () => el.close();
+  el.showModal();
+  el.scrollTop = 0;
 }
 
 /** A damage number at a stage position. `label` makes it a large, tilted one. */
