@@ -35,7 +35,7 @@ Anti-goals: letting the player choose the era or side; eras that are only a resk
 | References | Bellward Preserve for mood and texture, Heirs of the Rain Gate for frames and the turn-order row. Staging does not have to follow Bellward |
 | Staging | Varied line-ups like the current game, not one fixed layout |
 | Scale | Fighters modest in size (1.12), bosses towering |
-| Type | No pixel font: Philosopher for titles, Alegreya Sans for everything else |
+| Type | No pixel font: Philosopher for titles, Alegreya Sans for the rest. The moves and battle log use the small monospace type and colours of the old game |
 | Commands | Dark cards with a single gold accent, not coloured blocks. Laid out like the old game: moves on the left, battle log always open on the right |
 | Move names | Every move shows its own name, like the old game, not a generic command name |
 | Attacks | Fighters attack the way their weapon works. An archer shoots from where they stand |

@@ -15,7 +15,7 @@ function card(state, type, p) {
   const u = unitOf(state, state.active), foe = foeOf(state), hit = p.hits[0], damage = hit && `<strong>${hit.amount}</strong> sát thương${hit.crit ? ' · chí mạng' : ''}`;
   if (type === 'attack') return { cost: '+1 NL', main: damage, more: 'Tích năng lượng' };
   if (type === 'guard') return { cost: 'Miễn phí', main: `Hồi <strong>${p.heal}</strong> máu`, more: 'Giảm nửa đòn kế, lên lượt' };
-  if (type === 'ultimate') return { cost: 'Tuyệt kỹ', main: damage, more: p.ok ? 'Sẵn sàng' : `Đang nạp ${state.rage}/100` };
+  if (type === 'ultimate') return { cost: '', main: damage, more: p.ok ? 'Sẵn sàng' : `Đang nạp ${state.rage}/100` };
   const effect = state.energy < 1 ? 'Thiếu năng lượng' : foe.stun ? 'Trùm đang choáng' : p.shield < foe.shields ? 'Khắc hệ · phá một khiên' : foe.weak.includes(u.el) ? 'Khắc hệ' : 'Không khắc trùm';
   return { cost: '1 NL', main: `${ICON[u.el]} ${ELEMENTS[u.el]} · ${damage}`, more: effect };
 }
