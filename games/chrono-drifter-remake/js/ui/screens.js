@@ -31,7 +31,7 @@ export const showResult = ({ won, turns, best }, again) => curtain(
 
 export function setupRules() {
   $('rules').innerHTML = `<h2>Luật chơi</h2>
-    <p>Đội bốn người đấu với trùm. Hàng chân dung cho biết ai đi trước. Bấm một lệnh để xem trước kết quả, bấm lần nữa để thực hiện. Có thể dùng phím 1 đến 4.</p>
+    <p>Đội bốn người đấu với trùm. Hàng chân dung cho biết ai đi trước. Bấm một lệnh để xem trước kết quả, bấm lần nữa để thực hiện. Có thể dùng phím 1 đến 4. Bấm vào một nhân vật hoặc chân dung để xem hồ sơ.</p>
     <h3>Bốn lệnh</h3>
     <dl><dt>Đánh</dt><dd>Đòn thường, thêm 1 năng lượng.</dd><dt>Khắc hệ</dt><dd>Tốn 1 năng lượng. Trúng điểm yếu thì mạnh hơn và làm mất một khiên.</dd><dt>Đỡ</dt><dd>Giảm nửa đòn kế của trùm, hồi 12 máu, và lượt sau tới sớm hơn.</dd><dt>Tuyệt kỹ</dt><dd>Cần đủ 100% nộ. Đánh và chịu đòn đều làm tăng nộ.</dd></dl>
     <h3>Phá khiên</h3><p>Trùm luôn báo trước đòn kế và số lượt còn lại. Phá hết khiên thì đòn đó bị huỷ, trùm choáng hai lượt của đội, và mọi đòn đánh vào nó thành chí mạng gấp đôi.</p>

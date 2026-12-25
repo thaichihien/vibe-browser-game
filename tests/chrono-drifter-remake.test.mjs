@@ -394,3 +394,32 @@ test('with reduced motion, movement jumps to its end but pauses stay readable', 
   await clock.wait(80);
   assert.ok(performance.now() - from >= 75);
 });
+
+/* ---------- character profile ---------- */
+
+test('a fighter profile shows the exact numbers their commands would do', async () => {
+  const { profileOf } = await import(ROOT + 'rules/profile.js');
+  for (const lineup of Object.keys(LINEUPS)) wander(7, lineup, (s, c, r) => {
+    if (r.state.over || c.type === 'guard') return;
+    const mine = profileOf(s, s.active), hit = r.events.find(e => e.kind === 'damage');
+    assert.equal(mine.moves.find(m => m.type === c.type).amount, hit.amount);
+    assert.equal(mine.hp, unit(s, s.active).hp);
+    assert.equal(mine.next, 0);
+  });
+});
+
+test('every unit has a profile with a story, and states follow the battle', async () => {
+  const { profileOf } = await import(ROOT + 'rules/profile.js');
+  const s = createBattle({ era: 'viet', lineup: 'ranks', seed: 1 });
+  for (const u of s.units) assert.ok(profileOf(s, u.id).bio.length > 20, u.name);
+  assert.equal(profileOf(s, s.units[0].id).states.length, 0);
+  assert.equal(profileOf(s, s.units[3].id).states.length, 1, 'back rank');
+  s.guard = true;
+  assert.equal(profileOf(s, s.units[0].id).states.length, 1, 'guard');
+  const kim = boss(s);
+  assert.deepEqual(profileOf(s, kim.id).weak, ['storm', 'verdant']);
+  assert.equal(profileOf(s, kim.id).moves[0].amount, 12);
+  kim.stun = 2; kim.intent = null;
+  assert.equal(profileOf(s, kim.id).states.length, 1, 'stun');
+  assert.equal(profileOf(s, kim.id).moves[0].amount, 12, 'the move is still listed while stunned');
+});

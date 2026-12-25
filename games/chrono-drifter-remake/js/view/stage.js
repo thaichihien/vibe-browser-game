@@ -7,7 +7,7 @@ import { createClock, arc, ease } from './clock.js';
 import { BOSS_SCALE, FIGHTER_SCALE, FOV, PLACES, cameraFor } from './framing.js';
 import { LOOKS, buildHuman } from './humans.js';
 import { buildBoss } from './bosses.js';
-import { portrait } from './portraits.js';
+import { figure, portrait } from './portraits.js';
 import { build as viet } from './arenas/viet.js';
 import { free, merge } from './shapes.js';
 import { hash } from './textures.js';
@@ -24,7 +24,7 @@ export function createStage(canvas, { onLost = () => {} } = {}) {
     punch(k) { clock.tween(70, q => { focus = q * k; }).then(() => clock.tween(420, q => { focus = k * (1 - ease(q)); })); }
   };
   const fx = createEffects(S), point = new T.Vector3(), matrix = new T.Matrix4();
-  let lineup = 'face', world, light, dust, marker, active = null, portraits = {}, ids = [], shaking = 0, focus = 0, dark = 0, blink = 0, water = 0, mood = '', last = 0, raf = 0, manual = false;
+  let lineup = 'face', world, light, dust, marker, active = null, portraits = {}, figures = {}, ids = [], shaking = 0, focus = 0, dark = 0, blink = 0, water = 0, mood = '', last = 0, raf = 0, manual = false;
 
   function resize() {
     const r = canvas.parentElement.getBoundingClientRect(), k = r.width > 1500 ? 3 : r.width > 520 ? 2 : 1.5;
@@ -57,9 +57,11 @@ export function createStage(canvas, { onLost = () => {} } = {}) {
     S.ledge = P.boss[1] - .1;
     ids = battle.units.map(u => u.id);
     portraits = {};
+    figures = {};
     S.team = battle.units.filter(u => u.side === 'team').map((u, i) => {
       const g = buildHuman(LOOKS[u.id]), [x, z] = P.team[i];
       portraits[u.id] = portrait(renderer, g);
+      figures[u.id] = figure(renderer, g);
       g.scale.setScalar(FIGHTER_SCALE);
       g.position.set(x, .1, z);
       g.rotation.y = lineup === 'ranks' ? 1.15 : lineup === 'ring' ? Math.atan2(P.boss[0] - x, P.boss[2] - z) * .82 : .8;
@@ -68,6 +70,7 @@ export function createStage(canvas, { onLost = () => {} } = {}) {
     });
     S.boss = buildBoss(foe.id);
     portraits[foe.id] = portrait(renderer, S.boss, foe.id);
+    figures[foe.id] = figure(renderer, S.boss, foe.id);
     S.boss.scale.setScalar(BOSS_SCALE);
     S.boss.position.set(...P.boss);
     S.boss.rotation.y = .12;
@@ -260,6 +263,7 @@ export function createStage(canvas, { onLost = () => {} } = {}) {
     clock, build, resize, info: renderer.info, effects: fx.names,
     onFrame() {},
     get portraits() { return portraits; },
+    get figures() { return figures; },
     set mood(v) { mood = v; },
     /** The fighter whose turn it is gets a red ring at their feet, like the frame of their portrait; null hides it. */
     set active(id) { active = id; },

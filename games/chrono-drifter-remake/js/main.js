@@ -2,7 +2,6 @@
 import { LINE, LOGO } from './icons.js';
 import { createBattle, foeOf, preview, resolve, unitOf } from './rules/battle.js';
 import { beats } from './rules/beats.js';
-import { ELEMENTS } from './rules/elements.js';
 import { LINEUPS, pickLineup } from './rules/lineups.js';
 import { mulberry32, randomSeed } from './rules/rng.js';
 import { createStage } from './view/stage.js';
@@ -11,6 +10,7 @@ import { unitBoxes } from './view/framing.js';
 import { createSound } from './sound/index.js';
 import { TYPES, describe, paintCommands } from './ui/commands.js';
 import { paintBoss, paintFighter, paintIntent, paintPlace } from './ui/plates.js';
+import { openProfile } from './ui/profile.js';
 import { paintTurnRow } from './ui/turnrow.js';
 import { closeCurtain, popNumber, setupRules, setupSettings, showLoading, showResult, showStart } from './ui/screens.js';
 import { loadSettings, saveSettings } from './state.js';
@@ -187,12 +187,12 @@ async function jump(key) {
   paint();
 }
 
-/** Tapping someone on the stage tells you about them. */
+/** Tapping someone on the stage opens their profile. */
 function inspect(e) {
   if (busy || !$('curtain').hidden) return;
   const r = $('stage').getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   const hit = unitBoxes(state.lineup, r.width, r.height).map((b, i) => ({ ...b, u: state.units[i] })).filter(b => x >= b.x && x <= b.x + b.w && y >= b.y && y <= b.y + b.h).sort((a, b) => a.depth - b.depth)[0];
-  if (hit) say(`${hit.u.name}, hệ ${ELEMENTS[hit.u.el]}, còn ${hit.u.hp} trên ${hit.u.max} máu.`);
+  if (hit) openProfile(shown, stage, hit.u.id);
 }
 
 function applySettings() {
@@ -220,6 +220,10 @@ export async function start() {
   $('open-settings').onclick = () => $('settings').showModal();
   $('commands').onclick = e => { const b = e.target.closest('button'); if (b) press(b.dataset.type); };
   $('stage').addEventListener('click', inspect);
+  for (const id of ['order', 'fighter']) $(id).addEventListener('click', e => {
+    const b = e.target.closest('[data-unit]');
+    if (b && !busy && $('curtain').hidden) openProfile(shown, stage, b.dataset.unit);
+  });
   // On touch screens only the end of a tap counts as permission to play sound.
   for (const type of ['pointerdown', 'pointerup', 'click']) addEventListener(type, () => sound.start(), true);
   addEventListener('keydown', e => {
