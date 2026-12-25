@@ -173,6 +173,29 @@ export function createStage(canvas, { onLost = () => {} } = {}) {
       R.rotation.x = -2.6 + (high ? 0 : (1 - e) * 2.2);
     }).then(() => { clock.tween(100, k => { R.rotation.x = -2.6 + k * 3.1; }); });
   }
+  /** An archer stays put, turns to the boss, raises the bow and draws. `high` aims at the sky. */
+  async function drawBow(g, high, ms = 240) {
+    const { home, R, L, W, tilt } = g.userData, B = S.boss.userData.home, from = g.rotation.y, turn = Math.atan2(B.x - home.x, B.z + 1 - home.z) - from, lift = high ? 2 : 1.25;
+    g.userData.rest = from;
+    fx.play('nock', { unit: g, ms });
+    await clock.tween(ms, k => {
+      const e = ease(Math.min(1, k * 1.8));
+      g.rotation.y = from + turn * e;
+      R.rotation.x = -lift * e;
+      W.rotation.x = tilt + 1.25 * e;
+      L.rotation.x = -(lift + .15) * e + .5 * k * k;
+    });
+  }
+  function lowerBow(g) {
+    const { R, L, W, tilt, rest } = g.userData, r = R.rotation.x, l = L.rotation.x, w = W.rotation.x, y = g.rotation.y;
+    return clock.tween(200, k => {
+      const e = ease(k);
+      R.rotation.x = r * (1 - e);
+      L.rotation.x = l * (1 - e);
+      W.rotation.x = lerp(w, tilt, e);
+      g.rotation.y = lerp(y, rest, e);
+    });
+  }
   function goHome(g) {
     const { home, b, R } = g.userData, from = g.position.clone();
     return clock.tween(220, k => {
@@ -191,18 +214,22 @@ export function createStage(canvas, { onLost = () => {} } = {}) {
 
   const PLAYS = {
     async strike(beat, cue) {
-      const { move } = beat, g = S.team[ids.indexOf(move.id)], ultimate = move.type === 'ultimate', { b, R } = g.userData;
+      const { move } = beat, g = S.team[ids.indexOf(move.id)], ultimate = move.type === 'ultimate', { b, R, ranged } = g.userData, sky = ranged && move.type === 'skill';
       cue('start');
-      if (ultimate) {
+      if (ranged) {
+        if (ultimate) { drawBow(g, true, 390); await fx.play('charge', { unit: g }); } else await drawBow(g, sky);
+        cue('loose');
+        if (sky) await fx.play('skyshot', { unit: g });
+      } else if (ultimate) {
         clock.tween(390, k => { R.rotation.x = -ease(k) * 2.6; b.position.y = ease(k) * .35; });
         await fx.play('charge', { unit: g });
       } else fx.play('step', { unit: g });
-      await lunge(g, ultimate);
-      cue('swing');
+      if (!ranged) await lunge(g, ultimate);
+      if (!ranged || sky) cue('swing');
       if (move.type === 'skill') await fx.play(move.el);
       else {
-        if (ultimate) { const cuts = fx.play('ultimate'); if (!move.crit) await cuts; }
-        if (move.crit) await fx.play('crit'); else if (!ultimate) fx.play('slash');
+        if (ultimate) { const cuts = fx.play(ranged ? 'volley' : 'ultimate', { unit: g }); if (!move.crit) await cuts; }
+        if (move.crit) await fx.play(ranged ? 'pierce' : 'crit', { unit: g }); else if (!ultimate) { if (ranged) await fx.play('arrow', { unit: g }); else fx.play('slash'); }
       }
       recoil();
       cue('impact');
@@ -221,7 +248,7 @@ export function createStage(canvas, { onLost = () => {} } = {}) {
         const y = S.boss.position.y;
         clock.tween(900, k => { S.boss.position.y = y - 5 * k * k; S.boss.rotation.z = -k * .2; }).then(() => { S.boss.visible = false; });
       }
-      await goHome(g);
+      await (ranged ? lowerBow(g) : goHome(g));
       if (beat.kos.length) await clock.wait(700);
     },
     async guard(beat, cue) {

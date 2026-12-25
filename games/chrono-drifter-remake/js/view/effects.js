@@ -163,6 +163,24 @@ export function createEffects(S) {
     flash(col[1], 80, 420);
   }
 
+  /* ---------- arrows ---------- */
+  const UP = new T.Vector3(0, 1, 0), hand = unit => unit.userData.W.getWorldPosition(new T.Vector3());
+  /** An arrow pointing along its own +y, with a pale streak behind it when it flies. */
+  function arrow(size = 1, streak = 0) {
+    const g = group(0, 0, 0, mesh(new T.CylinderGeometry(.028, .028, .95, 6), M(0x8d6040)), mesh(new T.ConeGeometry(.085, .24, 4), M(0xd5dde4), 0, .56, 0), mesh(new T.BoxGeometry(.17, .22, .03), M(0xf4ecd8), 0, -.4, 0));
+    if (streak) g.add(mesh(new T.ConeGeometry(.09, streak, 6), flat(0xfff3c8, .75), 0, -.45 - streak / 2, 0));
+    if (streak) g.children[3].rotation.x = PI;
+    g.scale.setScalar(size);
+    return g;
+  }
+  /** Fly from a to b, rising by `high` on the way, and point along the path. */
+  function fly(o, a, b, ms, high = 0) {
+    const last = new T.Vector3(), way = new T.Vector3();
+    const at = (k, v) => { v.lerpVectors(a, b, k); v.y += arc(k) * high; return v; };
+    return temp(o, ms, k => { at(k, o.position); way.subVectors(at(k + .02, last), o.position).normalize(); o.quaternion.setFromUnitVectors(UP, way); });
+  }
+  const mark = y => new T.Vector3(...spot(y));
+
   /* ---------- finishers ---------- */
 
   /** Three feeler bolts under a dark sky, then one huge bolt. */
@@ -262,6 +280,51 @@ export function createEffects(S) {
       const [x, y, z] = spot(1.7);
       swipe(x, y, z, 1.05, .7, 0xa8dcff, 260);
       burst(x, y, z, [0xffffff, 0xcfe8ff, 0xffe9a8], 20, 4.5, { up: 1.5, t: .5, s: .07, f: 2.2 });
+    },
+    /** The arrow on the string while an archer draws. */
+    nock({ unit, ms }) {
+      const o = arrow(.9), way = new T.Vector3();
+      temp(o, ms, k => { unit.userData.R.getWorldPosition(way); o.position.copy(hand(unit)); way.subVectors(o.position, way).normalize(); o.quaternion.setFromUnitVectors(UP, way); o.position.addScaledVector(way, .3 - k * .35); });
+    },
+    /** A plain shot. Resolves when it hits. */
+    async arrow({ unit }) {
+      await fly(arrow(1.15, 1.7), hand(unit), mark(1.7), 130, .25);
+      const [x, y, z] = spot(1.7);
+      burst(x, y, z, [0xffffff, 0xffe9a8, 0xcfe8ff], 22, 5, { up: 1.5, t: .5, s: .07, f: 2.6 });
+      const o = mesh(new T.RingGeometry(.8, 1, 28), flat(0xfff3c8, .9), x, y, z);
+      temp(o, 220, k => { o.scale.setScalar(.2 + ease(k) * .9); o.material.opacity = 1 - k; });
+    },
+    /** Straight up into the clouds, to call the storm. */
+    async skyshot({ unit }) {
+      const a = hand(unit), b = a.clone().add(new T.Vector3(1.2, 8, 0));
+      burst(a.x, a.y, a.z, [0xffe45a, 0xffffff, 0xb79bff], 14, 2.4, { up: 3, t: .4, s: .07, f: 2 });
+      await fly(arrow(1.15, 2.4), a, b, 120);
+    },
+    /** The ultimate of an archer: a fan of arrows, one after another. */
+    async volley({ unit }) {
+      const a = hand(unit), [x, y, z] = spot(1.7);
+      S.dark = 0;
+      for (let i = 0; i < 12; i++) {
+        const b = new T.Vector3(x + rand(2.2), y + rand(1.5), z);
+        fly(arrow(1.2, 2.2), a, b, 190, 1 + hash(i, 4) * 2.2).then(() => burst(b.x, b.y, b.z, [0xffd873, 0xff7a3a, 0xffffff], 12, 5.5, { up: 2, t: .6, s: .09, f: 2.4 }));
+        if (i % 2) await clock.wait(30);
+      }
+      await clock.wait(110);
+      S.shake(.5);
+      bossRing(0xffc860, 5, 700);
+      flash(0xffb050, 110, 620);
+    },
+    /** The critical hit of an archer: one arrow goes straight through. */
+    async pierce({ unit }) {
+      const a = hand(unit), b = mark(1.8), out = b.clone().add(b.clone().sub(a).normalize().multiplyScalar(6));
+      fly(arrow(2.2, 4), a, out, 260);
+      await clock.wait(80);
+      const turn = Math.atan2(b.y - a.y, b.x - a.x), beam = group(b.x, b.y, b.z + .3, ...[[0xc9281e, .8], [0xffc24a, .48], [0xffffff, .2]].map(([c, w], i) => { const m = mesh(new T.CircleGeometry(1, 4), flat(c), 0, 0, i * .02); m.scale.set(5, w, 1); return m; }));
+      beam.rotation.z = turn;
+      temp(beam, 430, k => { const w = Math.max(.01, 1 - k * k); beam.scale.set(Math.min(1, .3 + k * 7), w, 1); });
+      await heavy([0x8f1712, 0xffe2a0, 0x1c0b10]);
+      for (const [r, ms] of [[2.6, 420], [1.5, 300]]) { const o = mesh(new T.RingGeometry(.86, 1, 40), flat(0xffc24a, .95), b.x, b.y, b.z + .2); temp(o, ms, k => { o.scale.setScalar(.2 + ease(k) * r); o.material.opacity = 1 - k; }); }
+      aftermath([0xff3b2a, 0xffc24a, 0xffffff, 0x8f1712], [0xb9a893, 0x7a6a66], 0x30202a);
     },
     /** Two giant crossing cuts around a frozen red comic frame. */
     async crit() {

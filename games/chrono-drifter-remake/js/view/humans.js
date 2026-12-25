@@ -358,6 +358,6 @@ export function buildHuman(d) {
     w.rotation.x = 0.15;
   }
   b.traverse(o => o.isMesh && (o.userData.body = 1));
-  g.userData = { b, h, R, L };
+  g.userData = { b, h, R, L, W: w, tilt: w.rotation.x, ranged: d.wp === 'bow' };
   return g;
 }
