@@ -48,5 +48,5 @@ export function paintIntent(el, state, plan) {
 export function paintFighter(el, state) {
   const u = unitOf(state, state.active);
   if (u.side !== 'team') return;
-  el.innerHTML = `<h3><button data-unit="${u.id}">${u.name}<small>Xem hồ sơ</small></button></h3>${bar(u)}<p><span>${ICON.heart} ${u.hp}/${u.max}</span><span>${ICON[u.el]} Hệ ${ELEMENTS[u.el]}</span></p>`;
+  el.innerHTML = `<h3><button data-unit="${u.id}">${u.name}<small>Xem hồ sơ</small></button></h3><div class="life">${bar(u)}<span>${u.hp}/${u.max} máu</span></div><div class="power"><span class="energy" role="img" aria-label="Năng lượng">${[0, 1, 2, 3, 4].map(i => `<i class="${i < state.energy ? 'on' : ''}"></i>`).join('')}</span><span>${state.energy}/5 NL</span></div>`;
 }

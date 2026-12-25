@@ -13,7 +13,7 @@ import { TYPES, describe, paintCommands } from './ui/commands.js';
 import { paintBoss, paintFighter, paintIntent, paintPlace } from './ui/plates.js';
 import { openProfile } from './ui/profile.js';
 import { paintTurnRow } from './ui/turnrow.js';
-import { closeCurtain, openLog, popNumber, setupRules, setupSettings, showLoading, showResult, showStart } from './ui/screens.js';
+import { closeCurtain, paintLog, popNumber, setupRules, setupSettings, showLoading, showResult, showStart } from './ui/screens.js';
 import { createVortex } from './ui/vortex.js';
 import { loadSettings, saveSettings } from './state.js';
 
@@ -80,6 +80,7 @@ const CUES = {
     const { move } = beat;
     return {
       start() { if (move.type === 'ultimate') sound.hit('charge'); },
+      loose() { sound.hit('bow'); },
       swing() { if (move.type === 'skill') sound.hit('windup'); else if (move.type === 'attack' && !move.crit) sound.hit('slash'); },
       impact() {
         if (move.type === 'skill') sound.hit(move.el); else if (move.crit) sound.hit('crit');
@@ -136,6 +137,7 @@ async function runCommand(command) {
     if (stage.clock.still && beat.kind !== 'turn') await stage.clock.wait(650);
   }
   history.push(...lines);
+  paintLog($('log'), history);
   shown = structuredClone(state);
   busy = false;
   const foe = foeOf(state);
@@ -170,6 +172,7 @@ function setBattle(key) {
   shown = structuredClone(state);
   tally = { turns: 0, best: 0 };
   history = [];
+  paintLog($('log'), history);
   chosen = null;
   $('boss').dataset.unit = '';
   stage.build(state);
@@ -212,8 +215,6 @@ function applySettings() {
 export async function start() {
   $('logo').innerHTML = LOGO;
   $('home').innerHTML = LINE.back;
-  $('open-log').innerHTML = LINE.log + 'Nhật ký';
-  $('open-log').setAttribute('aria-label', 'Nhật ký trận');
   $('open-rules').innerHTML = LINE.rules;
   $('open-settings').innerHTML = LINE.settings;
   showLoading();
@@ -227,7 +228,6 @@ export async function start() {
   setBattle();
   paint();
   $('open-rules').onclick = () => $('rules').showModal();
-  $('open-log').onclick = () => openLog(history);
   $('open-settings').onclick = () => $('settings').showModal();
   $('commands').onclick = e => { const b = e.target.closest('button'); if (b) press(b.dataset.type); };
   $('stage').addEventListener('click', inspect);
@@ -247,7 +247,7 @@ export async function start() {
   });
   sound.song('viet');
   sound.tension(0);
-  say('Bấm một lệnh để xem trước, bấm lần nữa để thực hiện.');
+  say('Bấm một chiêu để xem trước, bấm lần nữa để thực hiện.');
   vortex.show();
   showStart(() => jump(), () => $('rules').showModal());
   if (new URLSearchParams(location.search).has('debug')) {

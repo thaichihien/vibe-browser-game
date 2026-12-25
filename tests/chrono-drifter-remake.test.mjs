@@ -439,6 +439,9 @@ test('the battle log names everyone who acted and the real numbers', async () =>
     if (kinds(r.events, 'break').length) { breaks++; assert.match(text, /vỡ khiên/); }
     if (kinds(r.events, 'move').some(e => e.crit)) { crits++; assert.match(text, /chí mạng/); }
     assert.doesNotMatch(text, /undefined|NaN/);
+    for (const l of lines) assert.equal(l.parts.map(p => p.text).join(''), l.text);
+    const mine = kinds(r.events, 'move').find(e => e.type !== 'foe'), data = ERAS.viet.team.find(u => u.id === s.active);
+    if (mine) assert.ok(lines[0].parts.some(p => p.kind === 'move' && p.text === data[mine.type]), 'names the move');
   });
   assert.ok(crits && falls && breaks);
 });

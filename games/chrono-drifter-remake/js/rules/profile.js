@@ -19,6 +19,6 @@ export function profileOf(state, id) {
   if (state.lineup === 'ring') states.push('Vây bọc, gây và chịu thêm 25%');
   return {
     ...common, bio: data.bio, counters: foe.weak.includes(u.el),
-    moves: [{ type: 'attack', name: 'Đánh thường', amount: hit('attack') }, { type: 'skill', name: data.skill, amount: hit('skill') }, { type: 'ultimate', name: data.ultimate, amount: hit('ultimate') }]
+    moves: [{ type: 'attack', name: data.attack, amount: hit('attack') }, { type: 'skill', name: data.skill, amount: hit('skill') }, { type: 'ultimate', name: data.ultimate, amount: hit('ultimate') }]
   };
 }

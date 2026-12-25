@@ -34,13 +34,16 @@
     <div id="curtain"><h2>Đang tải game…</h2></div>
   </div>
   <section id="panel" aria-label="Lệnh">
-    <div id="status"><div id="news"><p id="say" aria-live="polite"></p><button id="open-log"></button></div><div id="fighter"></div></div>
-    <div id="commands"></div>
+    <div id="deck">
+      <div id="fighter"></div>
+      <div id="commands"></div>
+      <p id="say" aria-live="polite"></p>
+    </div>
+    <aside id="log" aria-label="Nhật ký trận"><h3>Nhật ký trận <span></span></h3><ol tabindex="0"></ol></aside>
   </section>
 </main>
 <dialog id="rules"></dialog>
 <dialog id="settings"></dialog>
-<dialog id="log"></dialog>
 <dialog id="profile" aria-label="Hồ sơ nhân vật"></dialog>
 <div id="card" role="alert" hidden></div>
 <script>
