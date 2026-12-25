@@ -259,3 +259,112 @@ test('difficulty: only ever attacking loses in at least two line-ups', () => {
   const lost = Object.keys(LINEUPS).filter(k => playOut(k, () => ({ type: 'attack' })).over === 'lose');
   assert.ok(lost.length >= 2, 'lost: ' + lost);
 });
+
+/* ---------- framing, clock, beats ---------- */
+
+const { PLACES, unitBoxes } = await import(ROOT + 'view/framing.js');
+const { createClock } = await import(ROOT + 'view/clock.js');
+const { beats } = await import(ROOT + 'rules/beats.js');
+
+/** Widest run of pixel columns in which at least half of the box is not behind a nearer unit. */
+function clearWidth(box, all) {
+  const nearer = all.filter(b => b.depth < box.depth);
+  let run = 0, best = 0;
+  for (let x = Math.ceil(box.x); x < box.x + box.w; x++) {
+    let open = 0;
+    for (let y = Math.ceil(box.y); y < box.y + box.h; y += 2) if (!nearer.some(b => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h)) open += 2;
+    run = open >= box.h / 2 ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+test('every unit is visible and tappable in every line-up and size', () => {
+  for (const k of Object.keys(LINEUPS)) for (const [w, h] of [[1280, 400], [1920, 680], [390, 350], [844, 260]]) {
+    const all = unitBoxes(k, w, h);
+    assert.equal(all.length, 5);
+    all.forEach((b, i) => {
+      const at = `${k} ${w}x${h} unit ${i} ${JSON.stringify(b)}`;
+      assert.ok(b.x >= 0 && b.y >= 0 && b.x + b.w <= w && b.y + b.h <= h, 'outside: ' + at);
+      assert.ok(clearWidth(b, all) >= Math.min(24, w / 20), 'covered: ' + at);
+    });
+  }
+});
+
+test('line-up places and line-up rules use the same keys', () => assert.deepEqual(Object.keys(PLACES), Object.keys(LINEUPS)));
+
+test('a tween finishes even when no animation frame ever comes', async () => {
+  const clock = createClock();
+  let last = 0;
+  await clock.tween(20, k => { last = k; });
+  assert.equal(last, 1);
+});
+
+test('a tween follows the clock, and speed 2 halves it', () => {
+  const clock = createClock();
+  let k = 0;
+  clock.tween(100, v => { k = v; });
+  clock.advance(50);
+  assert.equal(k, .5);
+  clock.speed = 2;
+  clock.advance(25);
+  assert.equal(k, 1);
+});
+
+test('beats: every event of a battle lands in exactly one beat, in order', () => {
+  for (let seed = 1; seed < 40; seed++) wander(seed, 'face', (s, c, r) => {
+    const all = beats(r.events, r.state);
+    assert.deepEqual(all.flatMap(b => b.events), r.events);
+    all.filter(b => b.kind === 'sweep').forEach(b => assert.ok(b.hits.length > 0));
+    all.filter(b => b.kind === 'strike').forEach(b => assert.equal(b.hits.length, 1));
+  });
+});
+
+/* ---------- sound data and settings ---------- */
+
+const { EFFECTS } = await import(ROOT + 'sound/effects.js');
+const { SONGS, playStep } = await import(ROOT + 'sound/songs.js');
+const { loadSettings, saveSettings } = await import(ROOT + 'state.js');
+const { ERAS } = await import(ROOT + 'data/eras/index.js');
+const { readFileSync } = await import('node:fs');
+
+/** A synth that records its calls and rejects values Web Audio would throw on. */
+function recorder() {
+  const calls = [], check = (t, freq, length, volume, { to = 1 } = {}) => {
+    [t, freq, length, volume, to].forEach(n => assert.ok(Number.isFinite(n) && n >= 0, 'bad value ' + n));
+    assert.ok(freq > 0 && to > 0 && length > 0 && volume <= 1);
+    calls.push(freq);
+  };
+  return { calls, music: {}, tone: check, hiss: (t, length, volume, freq, o) => check(t, freq, length, volume, o) };
+}
+
+test('every sound the game asks for exists and uses playable values', () => {
+  const main = readFileSync(new URL(ROOT + 'main.js', import.meta.url), 'utf8');
+  const asked = [...main.matchAll(/sound\.hit\('(\w+)'\)/g)].map(m => m[1]), elements = ERAS.viet.team.map(u => u.el);
+  for (const name of [...asked, ...elements]) assert.ok(EFFECTS[name], 'missing sound ' + name);
+  for (const f of Object.values(EFFECTS)) { const r = recorder(); f(r, 1); assert.ok(r.calls.length); }
+});
+
+test('every era has a song whose layers grow with tension', () => {
+  for (const key of Object.keys(ERAS)) {
+    const counts = [0, 1, 2].map(layer => { const r = recorder(); for (let i = 0; i < 128; i++) playStep(r, SONGS[key], i, layer, i); return r.calls.length; });
+    assert.ok(counts[0] > 0 && counts[1] > counts[0] && counts[2] > counts[1], counts.join(' '));
+  }
+});
+
+test('settings survive blocked, damaged and out-of-range storage', () => {
+  const plain = { music: .6, effects: .8, fast: false, muted: false }, box = {};
+  delete globalThis.localStorage;
+  const use = value => Object.defineProperty(globalThis, 'localStorage', { value, configurable: true });
+  use({ getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } });
+  assert.deepEqual(loadSettings(), plain);
+  assert.doesNotThrow(() => saveSettings(plain));
+  use({ getItem: k => box[k] ?? null, setItem: (k, v) => { box[k] = v; } });
+  box['chronoDrifterRemake.settings'] = '{oops';
+  assert.deepEqual(loadSettings(), plain);
+  box['chronoDrifterRemake.settings'] = '{"music":7,"effects":"x"}';
+  assert.deepEqual(loadSettings(), { ...plain, music: 1 });
+  saveSettings({ music: .2, effects: .3, fast: true, muted: true });
+  assert.equal(box['chronoDrifterRemake.muted'], '1');
+  assert.deepEqual(loadSettings(), { music: .2, effects: .3, fast: true, muted: true });
+});
