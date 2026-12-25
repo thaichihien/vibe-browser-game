@@ -1,0 +1,183 @@
+/* Rules of games/chrono-drifter-remake. Everything imported here must stay page-free:
+   a stray `document` in js/rules, js/data or js/view/framing.js breaks this file. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const ROOT = '../games/chrono-drifter-remake/js/';
+const { createBattle, resolve, preview, turnOrder } = await import(ROOT + 'rules/battle.js');
+const { mulberry32, pick } = await import(ROOT + 'rules/rng.js');
+
+const start = (over = {}) => ({ ...createBattle({ era: 'viet', lineup: 'face', seed: 7 }), ...over });
+const unit = (s, id) => s.units.find(u => u.id === id);
+const boss = s => s.units.find(u => u.side === 'foe');
+/** Copy a state and hand the turn to one fighter, the way a player would meet it. */
+function turnOf(s, id, change = () => {}) {
+  const c = structuredClone(s);
+  c.active = id;
+  unit(c, id).nextAt = Math.min(...c.units.map(u => u.nextAt)) - 1;
+  change(c);
+  return c;
+}
+const kinds = (events, kind) => events.filter(e => e.kind === kind);
+const by = (events, id) => kinds(events, 'damage').filter(e => e.by === id).map(({ id, amount, crit }) => ({ id, amount, crit }));
+
+test('a new battle has four healthy fighters and a boss with three shields', () => {
+  const s = start();
+  assert.deepEqual(s.units.map(u => [u.id, u.side, u.hp]), [
+    ['hungdao', 'team', 100], ['sontinh', 'team', 100], ['xathu', 'team', 100], ['linhgiao', 'team', 100], ['kimquy', 'foe', boss(s).max]]);
+  assert.equal(boss(s).shields, 3);
+  assert.equal(s.energy, 2);
+  assert.equal(s.rage, 40);
+  assert.equal(unit(s, s.active).side, 'team');
+  assert.equal(boss(s).intent.name, 'Sóng Hồ Dội Lại');
+});
+
+test('a skill on a weakness removes one shield and hits 1.6 times as hard', () => {
+  const r = resolve(turnOf(start(), 'xathu'), { type: 'skill' });
+  assert.equal(boss(r.state).shields, 2);
+  assert.deepEqual(by(r.events, 'xathu'), [{ id: 'kimquy', amount: 19, crit: false }]);
+});
+
+test('a skill off a weakness removes no shield', () => {
+  const r = resolve(turnOf(start(), 'hungdao'), { type: 'skill' });
+  assert.equal(boss(r.state).shields, 3);
+  assert.deepEqual(by(r.events, 'hungdao'), [{ id: 'kimquy', amount: 12, crit: false }]);
+});
+
+test('attack gives one energy up to five, and a skill spends one', () => {
+  assert.equal(resolve(turnOf(start(), 'hungdao'), { type: 'attack' }).state.energy, 3);
+  assert.equal(resolve(turnOf(start({ energy: 5 }), 'hungdao'), { type: 'attack' }).state.energy, 5);
+  assert.equal(resolve(turnOf(start(), 'hungdao'), { type: 'skill' }).state.energy, 1);
+});
+
+test('breaking the last shield cancels the intent and stuns for two team turns', () => {
+  let r = resolve(turnOf(start(), 'xathu', s => { boss(s).shields = 1; }), { type: 'skill' });
+  assert.equal(kinds(r.events, 'break').length, 1);
+  assert.equal(boss(r.state).stun, 2);
+  assert.equal(boss(r.state).intent, null);
+  r = resolve(r.state, { type: 'attack' });
+  assert.equal(boss(r.state).stun, 1);
+  assert.equal(by(r.events, 'kimquy').length, 0);
+  r = resolve(r.state, { type: 'attack' });
+  assert.equal(boss(r.state).stun, 0);
+  assert.equal(boss(r.state).shields, 3, 'shields return');
+  assert.equal(boss(r.state).intent.name, 'Sóng Hồ Dội Lại');
+  assert.equal(by(r.events, 'kimquy').length, 0, 'it does not strike the moment it wakes');
+});
+
+test('every hit on a stunned boss is doubled and marked critical', () => {
+  for (const [type, amount] of [['attack', 36], ['skill', 24], ['ultimate', 110]]) {
+    const s = turnOf(start({ rage: 100 }), 'hungdao', c => { boss(c).stun = 2; boss(c).shields = 0; });
+    assert.deepEqual(by(resolve(s, { type }).events, 'hungdao'), [{ id: 'kimquy', amount, crit: true }], type);
+  }
+});
+
+test('guard halves only the next enemy hit', () => {
+  let s = start(), r, hits = [];
+  s = resolve(s, { type: 'guard' }).state;
+  while (hits.length < 2) {
+    r = resolve(s, { type: 'attack' });
+    const h = by(r.events, 'kimquy');
+    if (h.length) hits.push(h[0].amount);
+    s = r.state;
+    s.units.filter(u => u.side === 'team').forEach(u => { u.hp = 100; });
+    s.rule = {};
+  }
+  assert.equal(hits[0] * 2, hits[1]);
+});
+
+test('guard heals the user by 12, never past full', () => {
+  const hurt = hp => resolve(turnOf(start(), 'hungdao', s => { unit(s, 'hungdao').hp = hp; }), { type: 'guard' });
+  assert.equal(kinds(hurt(50).events, 'heal')[0].amount, 12);
+  assert.equal(kinds(hurt(95).events, 'heal')[0].amount, 5);
+});
+
+test('guard moves the user one place up the turn order', () => {
+  const s = turnOf(start(), 'hungdao');
+  const place = type => preview(s, { type }).order.indexOf('hungdao');
+  assert.equal(place('guard'), place('attack') - 1);
+});
+
+test('refused commands say why and change nothing', () => {
+  const noRage = start({ rage: 99 }), noEnergy = start({ energy: 0 });
+  assert.deepEqual([preview(noRage, { type: 'ultimate' }).ok, preview(noRage, { type: 'ultimate' }).reason], [false, 'rage']);
+  assert.deepEqual([preview(noEnergy, { type: 'skill' }).ok, preview(noEnergy, { type: 'skill' }).reason], [false, 'energy']);
+  assert.deepEqual(resolve(noRage, { type: 'ultimate' }), { state: noRage, events: [] });
+});
+
+test('an ultimate spends all rage, hits land rage, and being struck gives 15', () => {
+  const r = resolve(turnOf(start({ rage: 100 }), 'hungdao', s => { boss(s).nextAt = 1e6; }), { type: 'ultimate' });
+  assert.equal(r.state.rage, 0);
+  let s = turnOf(start(), 'hungdao', c => { boss(c).nextAt = unit(c, 'hungdao').nextAt + .001; });
+  assert.equal(resolve(s, { type: 'attack' }).state.rage, 40 + 10 + 15);
+});
+
+test('resolve does not change its input', () => {
+  const s = start(), copy = structuredClone(s);
+  resolve(s, { type: 'skill' });
+  assert.deepEqual(s, copy);
+});
+
+test('state is plain JSON', () => {
+  const s = resolve(start(), { type: 'attack' }).state;
+  assert.deepEqual(JSON.parse(JSON.stringify(s)), s);
+});
+
+test('equal places in time go to the team first, then list order', () => {
+  const s = start();
+  s.units.forEach(u => { u.nextAt = 50; });
+  assert.deepEqual(turnOrder(s, 5), ['hungdao', 'sontinh', 'xathu', 'linhgiao', 'kimquy']);
+});
+
+test('the boss acts about every second team turn, and never opens the battle', () => {
+  const o = turnOrder(start(), 13);
+  assert.equal(o.indexOf('kimquy'), 2);
+  const n = o.filter(x => x === 'kimquy').length;
+  assert.ok(n >= 4 && n <= 5, o.join(' '));
+});
+
+test('a felled boss wins, and a felled team loses', () => {
+  const w = resolve(turnOf(start(), 'hungdao', s => { boss(s).hp = 5; }), { type: 'attack' });
+  assert.equal(w.state.over, 'win');
+  assert.equal(w.events.at(-1).kind, 'over');
+  assert.equal(by(w.events, 'kimquy').length, 0);
+  const l = resolve(turnOf(start(), 'hungdao', s => { s.units.forEach(u => { if (u.side === 'team') u.hp = 1; }); boss(s).nextAt = unit(s, 'hungdao').nextAt + .001; }), { type: 'attack' });
+  assert.equal(l.state.over, 'lose');
+  assert.equal(kinds(l.events, 'ko').length, 4);
+  assert.deepEqual(resolve(l.state, { type: 'attack' }).events, []);
+});
+
+test('the fallen take no more turns', () => {
+  const s = start();
+  unit(s, 'sontinh').hp = 0;
+  assert.ok(!turnOrder(s, 12).includes('sontinh'));
+});
+
+const TYPES = ['attack', 'skill', 'guard', 'ultimate'];
+function wander(seed, lineup, visit) {
+  const rng = mulberry32(seed);
+  let s = createBattle({ era: 'viet', lineup, seed });
+  for (let i = 0; i < 60 && !s.over; i++) {
+    const legal = TYPES.map(type => ({ type })).filter(c => preview(s, c).ok), c = pick(rng, legal);
+    const r = resolve(s, c);
+    visit(s, c, r);
+    s = r.state;
+  }
+}
+
+test('the same seed and commands give equal events', () => {
+  const run = () => { const all = []; wander(11, 'face', (s, c, r) => all.push(...r.events)); return all; };
+  assert.deepEqual(run(), run());
+});
+
+test('preview equals the real damage, shields and turn order', () => {
+  let n = 0;
+  for (let seed = 1; n < 500; seed++) wander(seed, ['face', 'ranks', 'ring', 'ridge'][seed % 4], (s, c, r) => {
+    const p = preview(s, c);
+    assert.deepEqual(p.hits, by(r.events, s.active));
+    const crack = r.events.find(e => e.kind === 'shield' && e.by === s.active);
+    if (crack) assert.equal(p.shield, crack.left);
+    if (!r.state.over && !kinds(r.events, 'ko').length) assert.equal(p.order.find(id => unit(s, id).side === 'team'), r.state.active);
+    n++;
+  });
+});
