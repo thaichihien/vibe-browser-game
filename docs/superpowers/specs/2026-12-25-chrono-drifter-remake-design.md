@@ -1,7 +1,7 @@
 # Chrono Drifter remake: seven jumps through time (design)
 
 Date: 2026-12-25
-Status: approved 2026-12-25, with slightly larger fighters
+Status: approved 2026-12-25, with slightly larger fighters. Amended the same day after a comparison with the old game (battle types, move sets, returning features): amendment awaiting approval
 Source game: `games/chrono-drifter/` (Kẻ Trôi Thời Gian), original design in `2026-09-02-chrono-drifter-design.md`
 Target: `games/chrono-drifter-remake/` (folder game)
 Playable mock-up: https://claude.ai/artifact/M5kGcwF2q85HjXoVhX14oB (throwaway: it settles look and feel, its code is not carried over as is)
@@ -36,10 +36,15 @@ Anti-goals: letting the player choose the era or side; eras that are only a resk
 | Staging | Varied line-ups like the current game, not one fixed layout |
 | Scale | Fighters modest in size (1.12), bosses towering |
 | Type | No pixel font: Philosopher for titles, Alegreya Sans for everything else |
-| Commands | One calm dark bar with a single gold accent, not four coloured blocks |
+| Commands | Dark cards with a single gold accent, not coloured blocks. Laid out like the old game: moves on the left, battle log always open on the right |
+| Move names | Every move shows its own name, like the old game, not a generic command name |
+| Attacks | Fighters attack the way their weapon works. An archer shoots from where they stand |
 | Hits | Critical and elemental hits each get a unique, heavy finisher |
 | Icons | New game emblem and a drawn icon set instead of emoji |
 | Sound | Music and sound effects are wanted |
+| Battle types | All 11 from the old game stay |
+| Moves | Every fighter has a full move set, like the old game |
+| Returning features | Character profiles, battle log, hub link, mute key and time vortex (built). Reveal before a battle, abandoning a run, career stats and some era events (planned) |
 
 ## Approaches considered
 
@@ -54,14 +59,18 @@ For the art, painted sprites inside a 3D scene would come closest to the referen
 | Jump | What happens |
 |---|---|
 | 1 | Opening battle. You receive a team of four from the side you land on |
-| 2 | Normal battle |
+| 2 | Normal battle, any battle type |
 | 3 | Hard battle: era boss, better reward |
 | 4 | Rest: heal the team, or shop for modern items |
-| 5 | Normal battle plus one era event |
+| 5 | Normal battle, any battle type, plus one era event |
 | 6 | Hard battle: era boss, with a second era's rule stacked on top |
 | 7 | Time boss, mixing the rules of eras visited this run |
 
-- Era, side and line-up are drawn at random. An era never repeats within a run.
+- Before each battle a short reveal rolls the era, the two sides, the battle type and your side, as in the old game.
+- Difficulty is no longer rolled. It rises with the jump number.
+- A run can be abandoned from the menu with a two-press button. It keeps half of the ⧗ earned.
+- The start screen shows runs won, best run, battles won and eras visited.
+- Era, side, battle type and line-up are drawn at random. An era never repeats within a run.
 - Each era has two sides. The coin flip decides whose line you stand in, who you fight and who can be recruited afterwards.
 - After every win, choose one of three: a fighter (replacing one of your four), a skill (replacing one fighter's skill) or a relic.
 - Wounds carry over. A fallen fighter returns with 30% health after a win. The run ends when all four fall.
@@ -70,20 +79,41 @@ For the art, painted sprites inside a 3D scene would come closest to the referen
 
 ## Battle
 
-Four fighters face either one boss with up to two helpers, or two to four ordinary enemies.
+The battle type decides who fights. Your own four are used wherever the type allows it. Otherwise you borrow bodies for that battle only, and your four return afterwards.
+
+| Type | Who fights | Your four |
+|---|---|---|
+| Tay đôi | One against one | You pick one of them |
+| Chạm trán | 4 against 3 or 4 | Used |
+| Tử thủ | 3 or 4 named against 6 to 8 soldiers | Used if you land on the small side, otherwise you lead the crowd |
+| Săn quái | 4 against a boss with up to 2 helpers | Used, or you are the boss |
+| Đại chiến | 6 to 8 on each side | Used, plus borrowed soldiers |
+| Nội chiến | 3 against 3 from one side | Three of them, against copies of their own side |
+| Loạn đả | 6 to 8 soldiers on each side | Rest |
+| Tương khắc | 2 or 3 of one element against 4 or 5 of the element it beats | Rest |
+| Kẻ sống sót | 4 against 3 or 4, everyone starts wounded | Used. The extra wounds vanish after a win |
+| Tân binh | 4 against 4, no ultimates | Used, with ultimates locked |
+| Song quái | Two bosses from two eras, each with 1 or 2 helpers | Rest. You are one of the bosses |
+
+- When you are the boss, your shields and weaknesses work against you, and the enemy tries to break them.
+- Hard jumps (3 and 6) are always Săn quái with you as the hunters. Jump 7 is always the time boss.
 
 **Turn order.** Speed sets the order, shown as a row of round portraits. Choosing a command previews how the row will change before you confirm.
 
-**Four commands.**
+**Six commands.** One basic hit, three skills of the fighter's own, guard and ultimate.
 
 | Command | Effect |
 |---|---|
-| Đánh | Basic hit, +1 team energy |
-| Khắc hệ | Elemental skill, costs 1 energy (maximum 5). Removes one shield if the element is a weakness |
+| Basic attack | Basic hit under its own name, +1 team energy |
+| Skill 1, 2 and 3 | From the fighter's old move list. Cost 1 to 3 energy (maximum 5). Any damaging skill whose element is a weakness removes one shield |
 | Đỡ | Halves the next hit on the team, heals the user a little, and moves the user up one place |
 | Tuyệt kỹ | Needs a full rage bar |
 
-A fighter has one element and one ultimate. If the skill does not match a weakness, the button says so before you press it.
+- Named fighters and bosses have an ultimate. Ordinary soldiers have five commands, without one.
+- The 24 skill kinds of the old game stay: single, area, two-target, piercing, crit, life drain, execute, ramping, fixed, poison, mark, stun, silence, heal, group heal, regeneration, cleanse, buff, team buff, barrier, taunt, charge, weaken, group weaken and rage steal.
+- Effects always land. The old hidden chances are gone, so previews stay exact. To compensate, a unit cannot be stunned or silenced again for three of its turns, and a boss with shields up ignores both.
+- A skill that needs a target asks for one: tap an enemy or use the arrow keys. With one possible target it is chosen for you.
+- Winning a skill as a reward replaces one of the three.
 
 **Intent.** Every enemy shows its next move, its target and a countdown. Nothing important is hidden.
 
@@ -126,7 +156,8 @@ The current game's four stagings return in 3D. Each one now changes tactics as w
 | Địa Phủ | **Nợ máu**: healing is borrowed and repaid after three turns, unless you defeat an enemy | Vạc Dầu Ngàn Năm | Thuỷ, Quang |
 | Gánh xiếc đêm | **Vòng quay**: a wheel spins each round and swaps places, doubles effects or trades shields | Vòng Đu Quay Không Dừng | Băng, Ám |
 
-- Each era has four named fighters (two per side), one ordinary soldier type per side, one boss, one arena and one song. The names come from the existing era data.
+- Each era has two sides, each with three named fighters and one ordinary soldier type, plus one boss, one arena and one song. That is 9 models per era. Three named fighters are needed for Nội chiến.
+- Six of the old random events return, one of which strikes at jump 5: Thiên thạch, Nhật thực, Hồi quang, Mạch thời gian đứt, Sương mù dày and Kẻ lạc thời. The names come from the existing era data.
 - Two eras must never share a silhouette for their boss or a main arena colour.
 - The time boss is a cracked clockwork giant. It borrows the rules of three eras from the current run, one per phase.
 
@@ -142,7 +173,7 @@ The current game's four stagings return in 3D. Each one now changes tactics as w
 - Models are smooth shapes with painted-in-code textures, rendered at low resolution. Outlines use a darker shade of the object's own colour. Characters get a stronger outline than scenery.
 - Muted natural colours, layered misty backgrounds, one particle type per era.
 - Cream and gold frames with crimson accents for information. The command bar is dark, with gold only for energy, rage and a ready ultimate.
-- On phones the commands form a 2×2 grid and long descriptions collapse. On a 1280×800 screen all commands are visible without scrolling. Keys 1 to 4 trigger the commands.
+- On phones the commands form a 2×2 grid and long descriptions collapse. On a 1280×800 screen all commands are visible without scrolling. Keys 1 to 6 trigger the commands. With six commands the phone grid is 2×3.
 
 ## Hit effects
 
@@ -192,7 +223,7 @@ games/chrono-drifter-remake/
 ## Saves and replacing the old game
 
 - The remake uses its own key, `chronoDrifterRemake.save`. On first launch it copies ⧗ from `chronoDrifter.save` once. The old save is never modified.
-- The old game stays on the hub until stage 5, when the hub entry points to the remake. The old folder is only deleted if the user asks.
+- The old game stays on the hub until stage 6, when the hub entry points to the remake. The old folder is only deleted if the user asks.
 
 ## Tests
 
@@ -211,11 +242,12 @@ The user playtests at the end of each stage.
 
 ## Stages
 
-1. **One finished battle.** Đại Việt with four fighters, its boss, all four line-ups, final-quality look, effects and music. The user approves the look here before it is multiplied.
-2. **The run.** Seven jumps, rewards, rest stop, saving. Adds Nhật Bản, Ai Cập and Tam Quốc.
-3. **Eight eras.** Adds Bắc Âu, Miền Tây, Vũ trụ sâu and Cyberpunk, plus the shop.
-4. **Twelve eras.** Adds Thời đại Buồm, Tiền sử, Địa Phủ and Gánh xiếc đêm, plus the time boss.
-5. **Release.** Balance, phone pass, shard import, hub entry, README and CLAUDE.md.
+1. **One finished battle.** Đại Việt, four fighters, its boss, all four line-ups, final look, effects and music. Done, awaiting the user's playtest.
+2. **Every kind of battle.** Full move sets, both sides of Đại Việt, groups of enemies and ten of the battle types. Song quái follows in stage 3, because it needs a second era.
+3. **The run.** Reveal, seven jumps, rewards, rest stop, events, stats, saving. Adds Nhật Bản, Ai Cập, Tam Quốc and Song quái.
+4. **Eight eras.** Adds Bắc Âu, Miền Tây, Vũ trụ sâu and Cyberpunk, plus the shop.
+5. **Twelve eras.** Adds Thời đại Buồm, Tiền sử, Địa Phủ and Gánh xiếc đêm, plus the time boss.
+6. **Release.** Balance, phone pass, shard import, hub entry, README and CLAUDE.md.
 
 ## My calls, for the user to check
 
@@ -228,5 +260,5 @@ These were not discussed in detail:
 - The shop shrinks to 12 consumables and 8 relics.
 - Generated music rather than recorded tracks.
 - The remake is a new folder with its own save. The old game is left untouched until release.
-- All health and damage numbers are starting points, tuned by simulation in stage 5.
+- All health and damage numbers are starting points, tuned by simulation in stage 6.
 - Đại Việt after the first tuning (2026-12-25): boss health 380, Sóng Hồ Dội Lại 12 damage plus 14 when the wave comes. Sensible play wins every line-up in 13 to 18 team turns, and only ever attacking always loses.
