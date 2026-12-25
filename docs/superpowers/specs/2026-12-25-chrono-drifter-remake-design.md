@@ -229,3 +229,4 @@ These were not discussed in detail:
 - Generated music rather than recorded tracks.
 - The remake is a new folder with its own save. The old game is left untouched until release.
 - All health and damage numbers are starting points, tuned by simulation in stage 5.
+- Đại Việt after the first tuning (2026-12-25): boss health 380, Sóng Hồ Dội Lại 12 damage plus 14 when the wave comes. Sensible play wins every line-up in 13 to 18 team turns, and only ever attacking always loses.

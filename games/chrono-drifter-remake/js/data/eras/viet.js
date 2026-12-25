@@ -12,6 +12,6 @@ export default {
   ],
   boss: {
     id: 'kimquy', name: 'Kim Quy Hồ Lớn', el: 'tide', hp: 380, spd: 190, shields: 3, weak: ['storm', 'verdant'],
-    move: { name: 'Sóng Hồ Dội Lại', amount: 22 }
+    move: { name: 'Sóng Hồ Dội Lại', amount: 12 }
   }
 };

@@ -4,6 +4,8 @@
    view, the UI and the sound play back. preview() runs the same code, so its numbers are exact. */
 import { ERAS } from '../data/eras/index.js';
 import { skillFactor } from './elements.js';
+import { callRule, plannedDamage } from './eras.js';
+import { LINEUPS } from './lineups.js';
 
 const TEAM_HP = 100, BASE = { attack: 18, skill: 12, ultimate: 55 }, GUARD_HEAL = 12;
 const ENERGY = { start: 2, max: 5 }, RAGE = { start: 40, max: 100, hit: 10, struck: 15 };
@@ -22,6 +24,7 @@ export function createBattle({ era, lineup, seed }) {
   units.push({ id: boss.id, name: boss.name, side: 'foe', el: boss.el, hp: boss.hp, max: boss.hp, spd: boss.spd, nextAt: 2 * period(boss), shields: boss.shields, shieldMax: boss.shields, stun: 0, weak: [...boss.weak], intent: { ...boss.move } });
   const state = { seed, era, lineup, units, active: null, energy: ENERGY.start, rage: RAGE.start, guard: false, rule: {}, over: null };
   state.active = nextUnit(units).id;
+  callRule('onBattleStart', state);
   return state;
 }
 
@@ -64,7 +67,15 @@ function moveUp(units, u) {
 /* ---------- commands ---------- */
 
 function hitAmount(state, u, target, type) {
-  return Math.round(BASE[type] * (type === 'skill' ? skillFactor(u.el, target) : 1) * (target.stun ? 2 : 1));
+  return Math.round(BASE[type] * (type === 'skill' ? skillFactor(u.el, target) : 1) * (target.stun ? 2 : 1) * LINEUPS[state.lineup].dealt(target));
+}
+
+const takenBy = (state, i, amount, guard) => Math.round(amount * LINEUPS[state.lineup].taken(i) * (guard ? .5 : 1));
+
+/** What each fighter will lose to the boss's planned move, with the current guard. */
+export function incoming(state) {
+  const amount = plannedDamage(state, foeOf(state));
+  return teamOf(state).map((u, i) => takenBy(state, i, amount, state.guard));
 }
 
 function refusal(state, type) {
@@ -105,7 +116,7 @@ function playCommand(state, { type, target }) {
         broken = foe.id;
         foe.stun = STUN_TURNS;
         foe.intent = null;
-        events.push({ kind: 'break', id: foe.id });
+        events.push({ kind: 'break', id: foe.id }, ...callRule('onBreak', state, { foe }));
       }
     }
   }
@@ -121,11 +132,13 @@ function playCommand(state, { type, target }) {
 
 function playFoe(state, foe) {
   const events = [{ kind: 'move', id: foe.id, type: 'foe', el: foe.el, name: foe.intent.name }];
-  const amount = Math.round(foe.intent.amount * (state.guard ? .5 : 1));
+  const guard = state.guard, info = { foe, bonus: 0 };
+  events.push(...callRule('onAction', state, info));
   state.guard = false;
   gainRage(state, RAGE.struck);
-  teamOf(state).forEach(u => {
+  teamOf(state).forEach((u, i) => {
     if (!alive(u)) return;
+    const amount = takenBy(state, i, foe.intent.amount + info.bonus, guard);
     u.hp = Math.max(0, u.hp - amount);
     events.push({ kind: 'damage', id: u.id, by: foe.id, amount, crit: false, left: u.hp });
     if (!alive(u)) events.push({ kind: 'ko', id: u.id });

@@ -181,3 +181,81 @@ test('preview equals the real damage, shields and turn order', () => {
     n++;
   });
 });
+
+/* ---------- line-ups, rising water, difficulty ---------- */
+
+const { LINEUPS, pickLineup } = await import(ROOT + 'rules/lineups.js');
+const { simplePlayer } = await import(ROOT + 'rules/ai.js');
+const placed = (lineup, change) => turnOf(createBattle({ era: 'viet', lineup, seed: 3 }), 'hungdao', change);
+/** Damage each fighter takes from one plain enemy hit. */
+const struck = (lineup, change = () => {}) => by(resolve(placed(lineup, s => { boss(s).nextAt = unit(s, 'hungdao').nextAt + .001; change(s); }), { type: 'attack' }).events, 'kimquy').map(h => h.amount);
+const dealt = (lineup, change) => by(resolve(placed(lineup, change), { type: 'attack' }).events, 'hungdao')[0].amount;
+
+test('every line-up has a name and a line of explanation', () => {
+  assert.deepEqual(Object.keys(LINEUPS), ['face', 'ranks', 'ring', 'ridge']);
+  Object.values(LINEUPS).forEach(l => assert.ok(l.name && l.text));
+});
+
+test('ranks: the third and fourth fighters take 40% less', () => {
+  const base = struck('face')[0];
+  assert.deepEqual(struck('ranks'), [base, base, Math.round(base * .6), Math.round(base * .6)]);
+});
+
+test('ring: a quarter more dealt and taken', () => {
+  assert.equal(dealt('ring'), Math.round(18 * 1.25));
+  assert.deepEqual(struck('ring'), struck('face').map(n => Math.round(n * 1.25)));
+});
+
+test('ridge: a fifth less dealt until the boss is stunned', () => {
+  assert.equal(dealt('ridge'), Math.round(18 * .8));
+  assert.equal(dealt('ridge', s => { boss(s).stun = 2; boss(s).shields = 0; }), 36);
+  assert.deepEqual(struck('ridge'), struck('face'));
+});
+
+test('a line-up never comes twice in a row, and all four appear', () => {
+  const rng = mulberry32(5), seen = new Set();
+  let last = null;
+  for (let i = 0; i < 1000; i++) { const k = pickLineup(rng, last); assert.notEqual(k, last); seen.add(k); last = k; }
+  assert.equal(seen.size, 4);
+});
+
+const soon = water => s => { boss(s).nextAt = unit(s, 'hungdao').nextAt + .001; s.rule.water = water; };
+
+test('water: each boss action adds one', () => {
+  const r = resolve(placed('face', soon(0)), { type: 'attack' });
+  assert.equal(r.state.rule.water, 1);
+  assert.deepEqual(kinds(r.events, 'rule').map(e => [e.name, e.level]), [['water', 1]]);
+});
+
+test('water: at three a wave adds 14 to the hit and the water returns to zero', () => {
+  const r = resolve(placed('face', soon(2)), { type: 'attack' });
+  assert.equal(by(r.events, 'kimquy')[0].amount, struck('face')[0] + 14);
+  assert.equal(r.state.rule.water, 0);
+  assert.ok(kinds(r.events, 'rule').some(e => e.name === 'wave'));
+});
+
+test('water: a break lowers it by one, never below zero', () => {
+  for (const [from, to] of [[2, 1], [0, 0]]) {
+    const s = turnOf(createBattle({ era: 'viet', lineup: 'face', seed: 3 }), 'xathu', c => { boss(c).shields = 1; c.rule.water = from; });
+    assert.equal(resolve(s, { type: 'skill' }).state.rule.water, to);
+  }
+});
+
+function playOut(lineup, choose) {
+  let s = createBattle({ era: 'viet', lineup, seed: 1 }), turns = 0;
+  while (!s.over && turns < 80) { s = resolve(s, choose(s)).state; turns++; }
+  return { over: s.over, turns, left: s.units.filter(u => u.side === 'team' && u.hp > 0).length };
+}
+
+test('difficulty: sensible play wins every line-up in 8 to 20 turns', () => {
+  for (const k of Object.keys(LINEUPS)) {
+    const r = playOut(k, simplePlayer);
+    assert.equal(r.over, 'win', k + ' ' + JSON.stringify(r));
+    assert.ok(r.turns >= 8 && r.turns <= 20, k + ' took ' + r.turns);
+  }
+});
+
+test('difficulty: only ever attacking loses in at least two line-ups', () => {
+  const lost = Object.keys(LINEUPS).filter(k => playOut(k, () => ({ type: 'attack' })).over === 'lose');
+  assert.ok(lost.length >= 2, 'lost: ' + lost);
+});
